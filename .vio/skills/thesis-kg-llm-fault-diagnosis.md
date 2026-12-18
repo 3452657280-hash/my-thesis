@@ -23,9 +23,9 @@ scope: local
 
 | 内容 | 路径 |
 |---|---|
-| 论文工作区 | `桌面\my_thesis`（OneDrive 同步） |
-| 系统代码 | `桌面\fault_-ai_-project`，git **本地分支 `thesis`**（没有推送，`main` 没动） |
-| 启动命令 | `桌面\项目启动命令\维修知识库启动命令.txt`（四个窗口：Neo4j、Qdrant、后端 8000、前端 5173） |
+| 论文工作区 | `D:\docs\my_thesis`（2026-12-14 从 OneDrive 桌面移到 D 盘） |
+| 系统代码 | `D:\projects\fault_-ai_-project`，git **本地分支 `thesis`**（没有推送，`main` 没动） |
+| 启动命令 | `D:\docs\项目启动命令\维修知识库启动命令.txt`（四个窗口：Neo4j、Qdrant、后端 8000、前端 5173） |
 | 项目 Python | `fault_-ai_-project\.venv\Scripts\python.exe`（3.13，已装 pytest、openpyxl）。不要用 Companion 自带的 `python` |
 | 脱敏数据 | `my_thesis\data\维修记录_脱敏.csv`；映射表 `fault_-ai_-project\_private\desensitize_map.json`（只存本地） |
 
