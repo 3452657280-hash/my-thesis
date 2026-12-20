@@ -1,4 +1,4 @@
-"""把 word_pages.ps1 导出的 page*.emf 转成 PNG（Pillow 在 Windows 上可直接光栅化 EMF）。"""
+"""把 word_update.ps1 -OutDir 导出的 page*.emf 转成 PNG（Pillow 在 Windows 上可直接光栅化 EMF）。"""
 import sys
 from pathlib import Path
 

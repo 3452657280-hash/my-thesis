@@ -16,6 +16,19 @@ _build/_thesis_v2.docx
 _build/_thesis_v2.pdf
 _build/_thesis.docx
 _build/_thesis.pdf
+_build/_proc_out/
+_build/_kaiti.docx
+
+# Outputs of manual check helpers (word_update.ps1 -OutDir / emf2png.py / shrink.py / verify_refs.py)
+_build/pages/
+_build/**/page*.emf
+_build/**/page*_s.jpg
+_build/verify_refs.txt
+
+# Not needed by the build: pip console-script launchers, .doc copies for template conversion, build_archive.py temp cover page
+_build/_pylib/bin/
+_build/_tpl_docx/*.doc
+毕业设计资料袋_*/**/_cover_p1.pdf
 
 # Platform per-session runtime state (keep .vio/plans/ and .vio/skills/)
 .vio/state/

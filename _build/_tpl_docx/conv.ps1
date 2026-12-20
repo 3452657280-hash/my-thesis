@@ -1,1 +1,0 @@
-$w=New-Object -ComObject Word.Application; $w.Visible=$false; $w.DisplayAlerts=0; try { Get-ChildItem "_build\_tpl_docx\*.doc" | Where-Object { $_.Extension -eq ".doc" } | ForEach-Object { $dst=[System.IO.Path]::ChangeExtension($_.FullName,".docx"); $d=$w.Documents.Open($_.FullName,$false,$true); $d.SaveAs([ref]$dst,[ref]16); $d.Close(0) } } finally { $w.Quit() }
