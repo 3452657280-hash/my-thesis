@@ -18,6 +18,7 @@ _build/_thesis.docx
 _build/_thesis.pdf
 _build/_proc_out/
 _build/_kaiti.docx
+_build/_kaiti.pdf
 
 # Outputs of manual check helpers (word_update.ps1 -OutDir / emf2png.py / shrink.py / verify_refs.py)
 _build/pages/

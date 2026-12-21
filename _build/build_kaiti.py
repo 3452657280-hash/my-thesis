@@ -22,6 +22,7 @@ SOURCE = ROOT / "01_开题报告.md"
 OUT = ROOT / "开题报告_基于知识图谱增强大模型的产线故障诊断系统设计与实现.docx"
 
 TITLE = "基于知识图谱增强大模型的产线故障诊断系统设计与实现"
+TITLE_LINES = ("基于知识图谱增强大模型的产线", "故障诊断系统设计与实现")  # 封面题目在“产线”后换行，与论文内封面、装订封面、外文翻译封面一致
 COVER = {  # 模板封面段落序号 -> 字段值（未知信息用“待填写”，交给用户补）
     14: "信息学科部",
     15: "软件工程",
@@ -184,24 +185,24 @@ class Writer:
         t.autofit = False
         for ci, h in enumerate(header):
             fill_cell(t.cell(0, ci), h, bold=True)
-        if 0 < len(rows) <= 6:
-            # 6行以内短表整表保持同页，所有列均设 keep_with_next 避免拆成1行+4行跨页
-            for ri in range(len(rows)):
-                for ci in range(len(header)):
-                    t.cell(ri, ci).paragraphs[0].paragraph_format.keep_with_next = True
-        elif 6 < len(rows) <= 9:
-            # 中等表：表头所有列设 keep_with_next，确保表头与第一行数据同页
-            for ci in range(len(header)):
-                t.cell(0, ci).paragraphs[0].paragraph_format.keep_with_next = True
-        elif len(rows) > 9:
-            # 长表允许跨页，自动重复表头行
+        for ri, row in enumerate(rows, start=1):
+            for ci, val in enumerate(row):
+                fill_cell(t.cell(ri, ci), val, align=aligns[ci])
+        # 分页控制必须在填完单元格之后设置：fill_cell 用 cell.text 重建段落，之前设的 keep_with_next 会丢
+        if len(rows) <= 6:
+            # 6 行以内的短表整表同页：除最后一行外，每行都与下一行同页
+            keep_rows = range(len(rows))
+        else:
+            # 7 行及以上允许跨页：表头与第一行数据同页，跨页时重复表头；
+            # “续表X-Y”由 word_continued_tables.ps1 在 Word 排版后按实际分页插入
+            keep_rows = range(1)
             trPr = t.rows[0]._tr.get_or_add_trPr()
             th = OxmlElement("w:tblHeader")
             th.set(qn("w:val"), "true")
             trPr.append(th)
-        for ri, row in enumerate(rows, start=1):
-            for ci, val in enumerate(row):
-                fill_cell(t.cell(ri, ci), val, align=aligns[ci])
+        for ri in keep_rows:
+            for ci in range(len(header)):
+                t.cell(ri, ci).paragraphs[0].paragraph_format.keep_with_next = True
         for ci, wcm in enumerate(widths):
             for cell in t.columns[ci].cells:
                 cell.width = Cm(wcm)
@@ -366,20 +367,45 @@ def main():
     doc = Document(str(TEMPLATE))
     paras = doc.paragraphs
 
-    # 1) 题目：保留“题   目：”标签，替换下划线内容
+    # 1) 题目分两行，在“产线”后换行，写法同 build_translation.py：两行下划线都是 18 个全角字宽，起点对齐
     p = paras[10]
     runs = p.runs
-    runs[3].text = TITLE
+    runs[0].text, runs[1].text, runs[2].text = "题　　目：", "", ""
+    runs[3].text = "　" * 2 + TITLE_LINES[0] + "　" * 2
+    set_run_font(runs[0], size=16)
+    set_run_font(runs[3], size=16)
     for r in runs[4:9]:
         r.text = ""
-    # 题目后补足下划线空格，使两行下划线右端与模板相近
-    runs[9].text = " " * 72
+    # 两段去掉模板的悬挂缩进：第一行左缩进 18 磅；第二行放在 paras[11]，左缩进与第一行下划线起点对齐
+    runs[9].text = ""
     runs[10].text = ""
+    for par in (p, paras[11]):
+        ind = par._p.get_or_add_pPr().find(qn("w:ind"))
+        if ind is not None:
+            ind.getparent().remove(ind)
+        par.paragraph_format.first_line_indent = Pt(0)
+        par.paragraph_format.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
+        par.paragraph_format.line_spacing = 1.4
+    p.paragraph_format.left_indent = Pt(18)
+    paras[11].paragraph_format.left_indent = Pt(18 + 16 * 5)  # 标签“题目：”含两个全角空格，共占 5 个三号字宽
+    for r in list(paras[11].runs):
+        r._element.getparent().remove(r._element)
+    line2 = paras[11].add_run("　" * 3 + TITLE_LINES[1] + "　" * 4)
+    set_run_font(line2, size=16)
+    line2.underline = True
 
     # 2) 封面字段：带下划线的部分 = 左侧空格 + 值 + 右侧空格。
     #    整段替换为新值，并按原显示宽度补空格，保证各行下划线长度一致（模板批注要求）。
     for idx, value in COVER.items():
         rs = [r for r in paras[idx].runs if r.underline]
+        ppr = paras[idx]._p.get_or_add_pPr()
+        for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):  # 关闭中文与数字间的自动间距（同 build_translation.py），否则“软件工程234班”一行下划线偏长约半个字
+            old = ppr.find(qn(tag))
+            if old is not None:
+                ppr.remove(old)
+            el = OxmlElement(tag)
+            el.set(qn("w:val"), "0")
+            ppr.append(el)
         pad = max(2, FIELD_UNITS - display_width(value))
         left = pad // 2
         rs[0].text = " " * left + value + " " * (pad - left)

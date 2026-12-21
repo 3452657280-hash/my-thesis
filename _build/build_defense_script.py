@@ -13,8 +13,19 @@ SRC = ROOT / "答辩讲稿_基于知识图谱增强大模型的产线故障诊�
 OUT = ROOT / "答辩讲稿_基于知识图谱增强大模型的产线故障诊断系统设计与实现.docx"
 
 
+def strip_math(text: str) -> str:
+    """去掉 $…$ 数学标记，\\kappa 换成 κ（讲稿中只有 p 值、κ 值这类简单记号）。"""
+    return re.sub(r"\$([^$]+)\$", r"\1", text.replace("\\kappa", "κ"))
+
+
+def plain(text: str, keep_bold: bool = False) -> str:
+    """标题和表格单元格不经过 add_md_runs：去掉 $…$ 与 `…` 标记，标题再去掉 **（表格的 ** 由 fill_cell 处理）。"""
+    text = re.sub(r"`([^`]+)`", r"\1", strip_math(text))
+    return text if keep_bold else re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+
+
 def add_md_runs(p, text: str, size=12):
-    text = text.replace("$\\kappa = 0.81$", "κ = 0.81").replace("$p=0.004$", "p = 0.004").replace("$p < 0.001$", "p < 0.001").replace("$p=0.289$", "p = 0.289")
+    text = strip_math(text)
     for tok in re.split(r"(\*\*.+?\*\*|`[^`]+`|\*.+?\*)", text):
         if not tok:
             continue
@@ -50,21 +61,21 @@ def main():
             p = doc.add_paragraph()
             bk.set_spacing(p, first_indent=False, line=1.3, align=WD_ALIGN_PARAGRAPH.CENTER)
             p.paragraph_format.space_after = Pt(8)
-            bk.set_run_font(p.add_run(s[2:].strip()), size=16, east="黑体", bold=True)
+            bk.set_run_font(p.add_run(plain(s[2:].strip())), size=16, east="黑体", bold=True)
         elif s.startswith("## "):
             p = doc.add_paragraph()
             bk.set_spacing(p, first_indent=False, line=1.35)
             p.paragraph_format.space_before = Pt(10)
             p.paragraph_format.space_after = Pt(4)
             p.paragraph_format.keep_with_next = True
-            bk.set_run_font(p.add_run(s[3:].strip()), size=14, east="黑体", bold=True)
+            bk.set_run_font(p.add_run(plain(s[3:].strip())), size=14, east="黑体", bold=True)
         elif s.startswith("### "):
             p = doc.add_paragraph()
             bk.set_spacing(p, first_indent=False, line=1.35)
             p.paragraph_format.space_before = Pt(8)
             p.paragraph_format.space_after = Pt(2)
             p.paragraph_format.keep_with_next = True
-            r = p.add_run(s[4:].strip())
+            r = p.add_run(plain(s[4:].strip()))
             bk.set_run_font(r, size=12.5, east="黑体", bold=True)
             r.font.color.rgb = RGBColor(20, 60, 120)
         elif s.startswith("|"):
@@ -78,11 +89,11 @@ def main():
             t.alignment = WD_TABLE_ALIGNMENT.CENTER
             bk.three_line(t)
             for ci, h in enumerate(header):
-                bk.fill_cell(t.cell(0, ci), h, bold=True)
+                bk.fill_cell(t.cell(0, ci), plain(h, keep_bold=True), bold=True)
             for ri, row in enumerate(data, start=1):
                 for ci, val in enumerate(row):
                     align = WD_ALIGN_PARAGRAPH.LEFT if ci == 3 else WD_ALIGN_PARAGRAPH.CENTER
-                    bk.fill_cell(t.cell(ri, ci), val, align=align)
+                    bk.fill_cell(t.cell(ri, ci), plain(val, keep_bold=True), align=align)
             continue
         elif s.startswith("- ") or re.match(r"^\d+\.\s", s):
             p = doc.add_paragraph()

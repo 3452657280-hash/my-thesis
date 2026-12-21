@@ -26,6 +26,10 @@ tmp_ps1 = tmp_dir / f"update_{ts}.ps1"
 
 shutil.copy2(HERE / "_thesis_raw.docx", tmp_docx)
 
+# 跨页表格：按 Word 实际分页拆表、加“续表X-Y”并重复表头（须在更新目录之前，标签会让正文后移）
+subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                str(HERE / "word_continued_tables.ps1"), "-Docx", str(tmp_docx)], check=True)
+
 ps_code = f"""
 $docx = '{str(tmp_docx)}'
 $pdf  = '{str(tmp_pdf)}'

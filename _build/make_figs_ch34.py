@@ -85,8 +85,8 @@ def actor(c, x, y, name):
 
 # ------------------------------------------------------------------ 图3.1 业务流程
 def fig_business():
-    c = Canvas(1640, 760)
-    c.frame(20, 12, 1600, 400, "故障排查（每次故障）", BLUE)
+    c = Canvas(1640, 785)
+    c.frame(20, 12, 1600, 425, "故障排查（每次故障）", BLUE)
     c.box(50, 150, 220, 110, ["设备故障", "停机"], ORANGE_L, ORANGE)
     c.box(330, 150, 260, 110, ["输入故障描述", "（可带设备号）"])
     c.box(650, 70, 300, 90, ["① 知识图谱子图"])
@@ -100,19 +100,20 @@ def fig_business():
     for yy in (115, 220, 325):
         c.arrow([(950, yy), (985, yy), (985, 205), (1020, 205)], head=yy == 220)
     c.arrow([(1280, 205), (1340, 205)])
-    c.arrow([(1150, 260), (1150, 360), (460, 360), (460, 260)], dash=True)
-    c.text(805, 368, "未解决：继续追问或换分支", center=True)
-    c.frame(20, 430, 1600, 315, "知识积累（定期批量）", GREEN)
-    c.box(1340, 520, 250, 110, ["新增维修记录", "（CSV/Excel）"], GREEN_L, GREEN)
-    c.box(1020, 520, 260, 110, ["向量化写入", "Qdrant"], GREEN_L, GREEN)
-    c.box(650, 520, 300, 110, ["大模型抽取六元组", "专家复核、规范化"], GREEN_L, GREEN)
-    c.box(330, 520, 260, 110, ["导入", "Neo4j 知识图谱"], GREEN_L, GREEN)
-    c.arrow([(1465, 260), (1465, 520)], color=GREEN)
-    c.arrow([(1340, 575), (1280, 575)], color=GREEN)
-    c.arrow([(1340, 600), (1310, 600), (1310, 660), (800, 660), (800, 630)], color=GREEN)
-    c.arrow([(650, 575), (590, 575)], color=GREEN)
-    c.arrow([(460, 520), (460, 470), (180, 470), (180, 262)], color=GREEN, dash=True)
-    c.text(195, 690, "知识库更新后，下一次诊断即可使用", color=GREEN)
+    # 回路走在③框下方，不穿过方框
+    c.arrow([(1150, 260), (1150, 392), (460, 392), (460, 260)], dash=True)
+    c.text(805, 398, "未解决：继续追问或换分支", center=True)
+    c.frame(20, 455, 1600, 315, "知识积累（定期批量）", GREEN)
+    c.box(1340, 545, 250, 110, ["新增维修记录", "（CSV/Excel）"], GREEN_L, GREEN)
+    c.box(1020, 545, 260, 110, ["向量化写入", "Qdrant"], GREEN_L, GREEN)
+    c.box(650, 545, 300, 110, ["大模型抽取六元组", "专家复核、规范化"], GREEN_L, GREEN)
+    c.box(330, 545, 260, 110, ["导入", "Neo4j 知识图谱"], GREEN_L, GREEN)
+    c.arrow([(1465, 260), (1465, 545)], color=GREEN)
+    c.arrow([(1340, 600), (1280, 600)], color=GREEN)
+    c.arrow([(1340, 625), (1310, 625), (1310, 685), (800, 685), (800, 655)], color=GREEN)
+    c.arrow([(650, 600), (590, 600)], color=GREEN)
+    c.arrow([(400, 545), (400, 262)], color=GREEN, dash=True)
+    c.text(195, 715, "知识库更新后，下一次诊断即可使用", color=GREEN)
     c.save("图3-1_业务流程.png")
 
 
@@ -146,7 +147,9 @@ def fig_usecase():
     for name, _ in uc[7:]:
         c.arrow([(200, 900), (520, pos[name])], color=TEXT, width=3, head=False)
     c.arrow([(1040, pos["获取排查决策树"]), (1430, 440)], color=TEXT, width=3, head=False)
-    c.text(1485, 1000, "注：空心三角表示角色继承", center=True)
+    c.arrow([(1040, pos["故障问答与追问"]), (1430, 440)], color=TEXT, width=3, head=False)
+    c.text(1490, 965, "注：空心三角", center=True)
+    c.text(1490, 1002, "表示角色继承", center=True)
     c.save("图3-2_用例图.png")
 
 
@@ -159,7 +162,7 @@ def fig_arch():
         ("接口层（FastAPI）", 255, BLUE, LIGHT,
          ["SSE 流式诊断", "REST 图谱接口", "数据集接口", "设置接口"], "会话管理 · 分阶段推送"),
         ("业务层", 490, ORANGE, ORANGE_L,
-         ["统一检索", "决策树生成", "图谱管理", "数据导入", "配置管理"], "字面+向量加权排序 · 联网探测 · 规则兜底 · 变更日志与回滚"),
+         ["统一检索", "决策树生成", "图谱管理", "数据导入", "配置管理"], "字面+向量加权排序 · 联网探测 · 规则生成 · 变更日志与回滚"),
     ]
     for title, y, col, fill, items, note in layers:
         c.frame(20, y, 1600, 215, title, col)
@@ -172,26 +175,25 @@ def fig_arch():
     for i, (t, s) in enumerate([("Neo4j", "故障知识图谱"), ("Qdrant", "记录向量 1024维"),
                                 ("SQLite", "会话 / 消息 / 流程图"), ("配置与日志文件", "开关 / 提示词 / 变更日志")]):
         c.box(50 + (i % 2) * 570, 790 + (i // 2) * 120, 540, 100, [t], GREEN_L, GREEN, sub=s)
-    c.frame(1230, 725, 390, 320, "外部服务", GRAY)
-    c.box(1260, 790, 330, 100, ["大模型服务"], (245, 245, 245), GRAY, sub="企业网关 / Ollama")
-    c.box(1260, 910, 330, 100, ["嵌入/精排模型"], (245, 245, 245), GRAY, sub="bge-m3（本地）")
+    c.frame(1230, 725, 390, 320, "模型服务", GRAY)
+    c.box(1260, 790, 330, 100, ["大模型服务"], (245, 245, 245), GRAY, sub="企业内部平台 / Ollama")
+    c.box(1260, 910, 330, 100, ["本地嵌入/精排模型"], (245, 245, 245), GRAY, sub="bge-m3 / bge-reranker")
     for x in (420, 820, 1220):
         c.arrow([(x, 235), (x, 255)])
         c.arrow([(x, 470), (x, 490)])
     c.arrow([(600, 705), (600, 725)])
     c.arrow([(1420, 705), (1420, 725)], dash=True)
-    c.text(1395, 712, "仅决策树生成联网", color=ORANGE, center=True)
     c.save("图4-1_系统架构.png")
 
 
 # ------------------------------------------------------------------ 图4.2 功能模块
 def fig_modules():
-    c = Canvas(1640, 820)
+    c = Canvas(1640, 700)
     c.box(570, 20, 500, 90, ["产线故障诊断系统"], ORANGE_L, ORANGE)
     mods = [
         ("故障诊断", ["故障问答", "追问", "分阶段返回"]),
         ("统一检索", ["问句解析", "混合打分排序", "图谱子图构建", "相似记录整理"]),
-        ("决策树生成", ["联网探测", "大模型生成", "格式校验", "规则兜底"]),
+        ("决策树生成", ["联网探测", "大模型生成", "格式校验", "规则生成"]),
         ("知识图谱管理", ["统计与浏览", "节点关系编辑", "同义实体合并", "修改回滚"]),
         ("数据导入", ["记录向量化", "链路表导入导出"]),
         ("配置管理", ["大模型配置", "提示词版本", "数据源开关", "界面语言"]),
@@ -209,7 +211,7 @@ def fig_modules():
         for j, s in enumerate(subs):
             y = 300 + 100 * j
             c.d.line([(x + 20, y + 40), (x + 40, y + 40)], fill=GRAY, width=3)
-            c.box(x + 40, y, w - 40, 80, [s[:5], s[5:]] if len(s) > 5 else [s], (250, 250, 250), GRAY, font=FS)
+            c.box(x + 40, y, w - 40, 80, [s[:4], s[4:]] if len(s) == 6 else ([s[:3], s[3:]] if len(s) == 7 else [s]), (250, 250, 250), GRAY, font=FS)
     c.save("图4-2_功能模块.png")
 
 
@@ -219,7 +221,8 @@ def fig_ontology():
     names = [("区域", "Area", (23, 167, 229)), ("设备", "Equipment", (17, 201, 174)), ("部件", "Component", (205, 195, 58)),
              ("故障现象", "Problem", (255, 66, 8)), ("原因", "Cause", (255, 133, 10)), ("处理措施", "Solution", (72, 38, 175))]
     rels = ["INCLUDE", "HAS_PART", "HAS_FAULT", "CAUSED_BY", "SOLVED_BY"]
-    w, gap, y = 205, 62, 150
+    # 椭圆间距留够，关系名不压椭圆边线
+    w, gap, y = 190, 80, 150
     xs = [30 + i * (w + gap) for i in range(6)]
     for (cn, en, col), x in zip(names, xs):
         light = tuple(int(v + (255 - v) * 0.82) for v in col)
@@ -227,11 +230,10 @@ def fig_ontology():
     for i, r in enumerate(rels):
         x1, x2 = xs[i] + w, xs[i + 1]
         c.arrow([(x1 + 2, y + 60), (x2 - 2, y + 60)], color=TEXT, width=3)
-        c.text((x1 + x2) / 2, y + 18, r, font=ImageFont.truetype(FONT, 20), color=TEXT, center=True)
+        c.text((x1 + x2) / 2, y + 12, r, font=ImageFont.truetype(FONT, 20), color=TEXT, center=True)
     c.arrow([(xs[1] + w / 2, y + 120), (xs[1] + w / 2, y + 190), (xs[3] + w / 2, y + 190), (xs[3] + w / 2, y + 120)], color=TEXT, width=3, dash=True)
-    c.text(xs[1] + w / 2 + 20, y + 196, "HAS_FAULT（记录中看不出部件时）")
-    c.text(30, 30, "关系属性：source_row（年份#行号）、year —— 每条记录一组边，用于溯源与单条链路高亮", color=TEXT)
-    c.text(30, 70, "节点属性：name（唯一，MERGE 去重）；设备另有 brand / model / sn / process / line / segment", color=TEXT)
+    c.text(30, 30, "关系属性：source_row（年份#行号）、year —— 除 INCLUDE 外每条记录一组边，用于溯源与链路高亮", color=TEXT)
+    c.text(30, 70, "节点属性：name（同类唯一，MERGE 去重）；设备另有 brand / model / sn / process / line / segment", color=TEXT)
     c.d.rounded_rectangle([30, 430, 1610, 620], radius=14, outline=GRAY, width=2)
     c.text(50, 575, "辅助分类层", font=F, color=GRAY)
     c.text(50, 445, "与 QRQC 共用受控词表", color=GRAY)
@@ -242,6 +244,10 @@ def fig_ontology():
     for sx, tx in ((xs[2] + w / 2 + 70, xs[2] + w / 2 + 70), (xs[3] + w / 2, xs[3] + 120 + w / 2),
                    (xs[4] + w / 2, xs[3] + 120 + w / 2), (xs[5] + w / 2, xs[5] + w / 2)):
         c.arrow([(sx, y + 122), (tx, 505)], dash=True, width=2)
+    # 旁路标注最后画并衬白底，竖向虚线在此处断开，不压字
+    lab, lx, ly = "HAS_FAULT（记录中看不出部件时）", xs[1] + w / 2 + 20, y + 196
+    c.d.rectangle([lx - 6, ly - 2, lx + c.d.textlength(lab, font=FS) + 6, ly + 32], fill="white")
+    c.text(lx, ly, lab)
     c.text(xs[0] + 20, 525, "IS_A（虚线）", color=GRAY)
     c.save("图4-3_本体.png")
 
@@ -266,7 +272,7 @@ def fig_flow():
     c.text(cx + 12, 274, "否")
     b(310, ["统一检索：解析设备", "字面×0.65 + 向量×0.35 排序"], 110)
     c.arrow([(cx, 420), (cx, 460)])
-    b(460, ["选出图谱链路、整理相似记录", "生成规则决策树（备用）"], 110)
+    b(460, ["选出图谱链路、整理相似记录", "并生成规则决策树"], 110)
     c.arrow([(cx, 570), (cx, 610)])
     b(610, ["推送 diagnosis_kg、diagnosis_records"], 80, fill=PURPLE_L, outline=PURPLE)
     c.arrow([(cx, 690), (cx, 730)])
@@ -276,7 +282,7 @@ def fig_flow():
     c.box(x + 30, 920, w - 60, 150, ["大模型服务", "3 秒内可连通？"], shape="diamond")
     c.arrow([(cx, 1070), (cx, 1110)])
     c.text(cx + 12, 1074, "是")
-    b(1110, ["调用大模型生成决策树", "（超时 45 秒）"], 100, fill=ORANGE_L, outline=ORANGE)
+    b(1110, ["调用大模型生成决策树"], 100, fill=ORANGE_L, outline=ORANGE)
     c.arrow([(cx, 1210), (cx, 1250)])
     c.box(x + 60, 1250, w - 120, 120, ["校验通过？"], shape="diamond")
     rx = 1140
@@ -284,14 +290,61 @@ def fig_flow():
     c.arrow([(cx + w / 2 - 30, 805), (rx + 225, 805), (rx + 225, 1000)])
     c.text(870, 770, "是")
     c.arrow([(cx + w / 2 - 30, 995), (rx, 1055)])
-    c.text(905, 1040, "否 / 模拟断网")
-    c.arrow([(cx + w / 2 - 60, 1310), (rx + 225, 1310), (rx + 225, 1110)])
-    c.text(900, 1275, "否 / 超时")
+    c.text(905, 1066, "否 / 模拟断网")
+    c.arrow([(cx + w / 2 - 60, 1310), (rx + 150, 1310), (rx + 150, 1110)])
+    c.text(900, 1275, "否 / 调用失败")
     c.box(x - 40, 1400, w + 80, 90, ["分支按成本排序，推送 diagnosis_flowchart", "保存会话，推送 done"], PURPLE_L, PURPLE)
     c.arrow([(cx, 1370), (cx, 1400)])
     c.text(cx + 12, 1372, "是")
-    c.arrow([(rx + 225, 1110), (rx + 225, 1445), (x + w + 40, 1445)], head=True)
+    # 规则框的出口与“否 / 调用失败”的入口分开走线，避免两条流向重叠
+    c.arrow([(rx + 300, 1110), (rx + 300, 1445), (x + w + 40, 1445)], head=True)
     c.save("图4-4_诊断流程.png")
+
+
+# ------------------------------------------------------------------ 图4.5 三阶段诊断时序
+def fig_sequence():
+    c = Canvas(1640, 1420)
+    # (生命线 x, 名称, 副标题, 方框宽)；大模型服务的副标题较长，方框加宽
+    lanes = [(150, ["前端"], "React", 240), (620, ["后端"], "FastAPI", 240), (920, ["统一检索模块"], None, 240),
+             (1170, ["Qdrant"], "向量库", 200), (1455, ["大模型服务"], "企业内部平台 / Ollama", 320)]
+    xs = [x for x, _, _, _ in lanes]
+    for x, name, sub, bw in lanes:
+        c.box(x - bw / 2, 20, bw, 110, name, LIGHT, BLUE, sub=sub)
+        c.arrow([(x, 130), (x, 1330)], color=(160, 160, 160), width=2, head=False, dash=True)
+    # 激活条：后端全程；统一检索、Qdrant、大模型只在被调用期间
+    for lane, y1, y2 in ((1, 170, 1300), (2, 330, 600), (3, 410, 520), (4, 800, 990)):
+        c.d.rectangle([xs[lane] - 9, y1, xs[lane] + 9, y2], fill=(250, 250, 250), outline=GRAY, width=2)
+
+    def msg(y, a, b, label, ret=False, color=GRAY):
+        x1 = xs[a] + (9 if b > a else -9)
+        x2 = xs[b] + (-9 if b > a else 9)
+        c.arrow([(x1, y), (x2, y)], color=color, width=3, dash=ret)
+        tw = c.d.textlength(label, font=FS)
+        mx = (x1 + x2) / 2
+        assert tw + 12 <= abs(x2 - x1), f"消息文字超出两条生命线之间：{label}"
+        c.d.rectangle([mx - tw / 2 - 6, y - 40, mx + tw / 2 + 6, y - 6], fill="white")
+        c.text(mx, y - 38, label, font=FS, color=TEXT, center=True)
+
+    msg(200, 0, 1, "① POST /chat（问句）")
+    msg(278, 1, 0, "meta（会话编号）")
+    msg(356, 1, 2, "② 解析与打分")
+    msg(434, 2, 3, "③ 向量检索")
+    msg(512, 3, 2, "相近记录", ret=True)
+    msg(590, 2, 1, "子图、记录、规则树", ret=True)
+    msg(668, 1, 0, "④ diagnosis_kg：知识图谱", color=PURPLE)
+    msg(746, 1, 0, "⑤ diagnosis_records：相似记录", color=PURPLE)
+    msg(824, 1, 4, "⑥ 连通探测（超时 3 秒）")
+    msg(902, 1, 4, "⑦ 生成决策树", color=ORANGE)
+    msg(980, 4, 1, "JSON 决策树", ret=True)
+    c.box(xs[1] + 30, 1020, xs[4] - xs[1] - 60, 110,
+          ["校验并按成本等级排序分支；不连通、调用失败", "或输出无效时改用规则决策树"],
+          ORANGE_L, ORANGE, font=FS)
+    msg(1200, 1, 0, "⑧ diagnosis_flowchart：决策树", color=PURPLE)
+    msg(1278, 1, 0, "⑨ done")
+    for y, t in ((668, "阶段一"), (746, "阶段二"), (1200, "阶段三")):
+        c.text(20, y - 16, t, font=FS, color=PURPLE)
+    c.text(20, 1360, "注：图谱链路（Neo4j）与记录（Qdrant）已按来源编号合并为内存索引并缓存；虚线箭头表示调用返回。")
+    c.save("图4-5_诊断时序.png")
 
 
 if __name__ == "__main__":
@@ -301,3 +354,4 @@ if __name__ == "__main__":
     fig_modules()
     fig_ontology()
     fig_flow()
+    fig_sequence()

@@ -6,9 +6,10 @@ r"""生成规范排版的《外文资料翻译》Word 文档与“译文+英文�
    - 输出：
      * 过程文档/13.毕业论文(设计)外文翻译_王禹博.docx
      * 外文翻译_基于知识图谱增强大模型的产线故障诊断系统设计与实现.docx
-2. 经本地 Word 更新页码并导出 PDF，再将 Bahr 2025 英文原文完整 13 页 PDF 追加合订为：
-   - 外文翻译_含英文原文合订版_王禹博.pdf
-   - 过程文档/13.毕业论文(设计)外文翻译_含英文原文合订版_王禹博.pdf
+2. 经本地 Word 更新页码并导出 PDF（_build/_proc_out/proc_13_trans.pdf）；随后运行 merge_and_preview_trans.py，
+   将 Bahr 2025 英文原文完整 13 页 PDF 追加合订为：
+   - 外文翻译_基于知识图谱增强大模型的产线故障诊断系统设计与实现_合订版.pdf
+   - 过程文档/13.毕业论文(设计)外文翻译_含原版全文合订_王禹博.pdf
 """
 import re
 import shutil
@@ -400,7 +401,7 @@ def build_docx():
     ]
     zh_body = meta_and_zh[1] if len(meta_and_zh) > 1 else zh_part
 
-    # 在英文原文中也补上对应图1、图2、图3，使图文对照更完整
+    # 在英文原文中也补上对应图1、图2、图3，使图文对照更完整（图注照录原文全文）
     en_body = en_part.replace(
         "We further measure the performance of context recall and precision.",
         "We further measure the performance of context recall and precision.\n\n"
@@ -408,12 +409,14 @@ def build_docx():
     ).replace(
         "within the KG schema.",
         "within the KG schema. Figure 2 shows a visualization of the complete FMEA schema.\n\n"
-        "![Figure 2: Overview of the proposed schema for the FMEA, including the symbols, literals, and relations.](../_build/_bahr_figs/bahr_fig2.png)",
+        "![Figure 2: Overview of the proposed schema for the FMEA, including the symbols, literals, and relations. The nodes (n₁–n₅) represent a failure mode and illustrate how depth-first search is conducted on the tree-like graph structure.](../_build/_bahr_figs/bahr_fig2.png)",
     ).replace(
         "This can be expressed by $\\mathrm{LLM}(h_{\\mathrm{process}}(\\mathcal{R}, c))$.",
         "This can be expressed by $\\mathrm{LLM}(h_{\\mathrm{process}}(\\mathcal{R}, c))$.\n\n"
-        "![Figure 3: Sketch of the proposed KG-RAG framework.](../_build/_bahr_figs/bahr_fig3.png)",
+        "![Figure 3: Sketch of the proposed KG-RAG framework. The information is retrieved either by utilizing the graph query language of the KG or by using vector search. The framework employs an LLM to generate the query and to serve the result.](../_build/_bahr_figs/bahr_fig3.png)",
     )
+    if en_body.count("](../_build/_bahr_figs/") - en_part.count("](../_build/_bahr_figs/") != 3:
+        raise SystemExit("英文原文中有插图锚点句没有匹配上：改动译文 md 的英文原文后，请同步更新上面三处 replace 的锚点句")
 
     # 锚点设为 body 末尾 sectPr
     sect_pr = doc.element.body.find(qn("w:sectPr"))

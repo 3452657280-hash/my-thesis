@@ -3,7 +3,8 @@
 包含：
 1. 5.毕业论文(设计)资料袋封面_王禹博.docx
 2. 6.毕业论文(设计)装订封面_王禹博.docx
-3. 7.毕业设计任务书_王禹博.docx
+3. 7.毕业设计任务书_王禹博.docx（建议稿：正文与指导教师下达的正式任务书一致，只改正前端框架和原始数据字段两处，
+   供老师更正后重新下达时参考；资料袋装订的是正式任务书，见 build_archive.py）
 4. 10.毕业论文(设计)原创性申明_王禹博.docx
 5. 11.毕业设计评审表_王禹博.docx
 
@@ -29,6 +30,7 @@ ASCII_DIR = ROOT / "_build" / "_proc_out"
 TITLE = "基于知识图谱增强大模型的产线故障诊断系统设计与实现"
 TITLE_LINES = ("基于知识图谱增强大模型的产线", "故障诊断系统设计与实现")
 
+SECRECY = "公开"  # 论文密级（学校规定分公开、保密、机密、绝密），与 build_thesis.py COVER[0] 保持一致
 STUDENT = {
     "dept": "信息学科部",
     "sub_dept": "计算机系",
@@ -37,7 +39,7 @@ STUDENT = {
     "sid": "7023123210",
     "name": "王禹博",
     "advisor": "邓伦丹",
-    "advisor_title": "",  # 指导教师职称待用户确认后填写，暂留空下划线以便手填或后续重生成
+    "advisor_title": "副教授",  # 依据指导教师下达的任务书
     "dean": "黄玉水",
     "chair": "熊婷",
 }
@@ -61,7 +63,24 @@ def underline_groups(par):
     return groups
 
 
+# OOXML 规定 w:pPr 子元素有先后顺序，这些标签排在 autoSpaceDE/autoSpaceDN 之后，新元素须插在它们之前
+_PPR_AFTER_AUTOSPACE = (
+    "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing",
+    "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment",
+    "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange",
+)
+
+
 def fill_underline_group(group, value, width=None, size=14):
+    # 关闭中文与数字/西文之间的自动间距（同 build_translation.py），否则“软件工程234班”一行下划线偏长约半个字
+    ppr = group[0]._element.getparent().get_or_add_pPr()
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        old = ppr.find(qn(tag))
+        if old is not None:
+            ppr.remove(old)
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), "0")
+        ppr.insert_element_before(el, *_PPR_AFTER_AUTOSPACE)
     orig_w = sum(bk.display_width(r.text) for r in group)
     target_w = width if width is not None else orig_w
     val_w = bk.display_width(value)
@@ -123,6 +142,14 @@ def build_binding_cover():
         el.getparent().remove(el)
     paras[4].style = cover
 
+    # 密级：与论文内封面（build_thesis.py COVER[0]）一致
+    fill_underline_group(underline_groups(paras[0])[0], SECRECY, size=14)
+    # 模板在“密级：”前用 47 个空格定位，填入后下划线越过右边距被截短；去掉 4 个（约 21pt），
+    # 整组左移，与论文内封面的位置一致
+    lead = paras[0].runs[0]
+    assert lead.text.strip() == "" and len(lead.text) >= 4, repr(lead.text)
+    lead.text = lead.text[4:]
+
     # 年份（2023—2027年）
     for r in list(paras[5].runs):
         r._element.getparent().remove(r._element)
@@ -138,6 +165,9 @@ def build_binding_cover():
     p10 = paras[10]
     for r in list(p10.runs):
         r._element.getparent().remove(r._element)
+    ind10 = p10._p.get_or_add_pPr().find(qn("w:ind"))  # 模板的 firstLineChars=300 会压过 firstLine=0，先整体删掉
+    if ind10 is not None:
+        ind10.getparent().remove(ind10)
     pf10 = p10.paragraph_format
     pf10.first_line_indent = Pt(0)
     pf10.left_indent = Pt(16 * 3.5)
@@ -158,6 +188,10 @@ def build_binding_cover():
         16: STUDENT["name"],
         17: STUDENT["advisor"],
     }
+    # 模板“专    业”一行的首行缩进是 firstLineChars=484（其余各行为 385），统一成与“学 科 部”行相同，否则该行整体右移约一个字
+    src_ind = paras[12]._p.pPr.find(qn("w:ind"))
+    old_ind = paras[13]._p.pPr.find(qn("w:ind"))
+    old_ind.getparent().replace(old_ind, copy.deepcopy(src_ind))
     for idx, val in fields.items():
         fill_underline_group(underline_groups(paras[idx])[0], val, width=32, size=14)
 
@@ -235,7 +269,12 @@ def _append_body_para(cell, text):
 
 
 def build_task_book():
-    """7.毕业设计任务书"""
+    """7.毕业设计任务书（建议稿）
+
+    正文、进度计划和参考资料与指导教师下达的正式任务书逐段一致，只改正两处事实：
+    原始台账没有原因列（原因字段是整理台账时推断补出的），系统前端是 React 而非 Vue。
+    资料袋装订的是正式任务书（build_archive.py），本建议稿供老师更正后重新下达时参考。
+    """
     doc = Document(str(TPL_DIR / "tpl_09.docx"))
     remove_template_notes(doc)
     paras = doc.paragraphs
@@ -276,8 +315,12 @@ def build_task_book():
     for p in list(c0.paragraphs[1:]):
         p._p.getparent().remove(p._p)
     req_paras = [
-        "1. 原始数据：依托某汽车零部件制造企业机加工车间2023—2025年积累的15319条真实设备维修记录（含区域、设备编号、故障现象、故障原因及解决对策等字段）。",
-        "2. 技术要求：（1）设计包含区域、设备、部件、故障现象、故障原因和处理措施六类实体的故障本体，结合大模型抽取、规则校验、专家复核与实体规范化构建Neo4j故障知识图谱，保留来源记录编号实现溯源；（2）设计基于图谱实体词典、IDF加权二元字组覆盖度与BGE-M3语义向量的统一检索方法，结合Qdrant向量库实现知识图谱子图与相似历史记录检索；（3）将检索到的知识图谱链路与相似历史记录组织为结构化证据，调用大模型生成按原因分支、先易后难排序的排查决策树，并在无网络或大模型不可用时自动按规则生成决策树；（4）开发Web端诊断与图谱管理界面，实现分阶段流式返回、图谱交互高亮与证据溯源。",
+        "1. 原始数据：依托某汽车零部件制造企业机加工车间2023—2025年积累的15319条真实设备维修记录（含区域、设备编号、故障现象描述、解决对策及停机时间等字段）。",
+        "2. 技术要求：",
+        "（1）设计包含区域、设备、部件、故障现象、故障原因和处理措施六类实体的故障本体，结合大模型抽取、规则校验、专家复核与实体规范化构建Neo4j故障知识图谱，保留来源记录编号实现溯源；",
+        "（2）设计基于图谱实体词典、IDF加权二元字组覆盖度与BGE-M3语义向量的统一检索方法，结合Qdrant向量库实现知识图谱子图与相似历史记录检索；",
+        "（3）将检索到的知识图谱链路与相似历史记录组织为结构化证据，调用大模型生成按原因分支、先易后难排序的排查决策树，并在无网络或大模型不可用时自动按规则生成决策树；",
+        "（4）开发Web端诊断与图谱管理界面，实现分阶段流式返回、图谱交互高亮与证据溯源。",
         "3. 工作要求：严格遵守毕业设计学术规范，独立完成需求分析、总体设计、核心模块编码实现、对比与消融实验评估、外文资料翻译及毕业设计论文撰写。",
     ]
     for txt in req_paras:
@@ -296,24 +339,24 @@ def build_task_book():
         p._p.getparent().remove(p._p)
     _append_body_para(
         c2,
-        "1. 提交可独立运行与现场演示的《基于知识图谱增强大模型的产线故障诊断系统》软件1套（含Vue前端、FastAPI后端、Neo4j故障知识图谱及Qdrant向量检索库）；",
+        "1. 提交可独立运行与现场演示的《基于知识图谱增强大模型的产线故障诊断系统》软件1套（含React前端、FastAPI后端、Neo4j故障知识图谱及Qdrant向量检索库）；",
     )
     _append_body_para(
         c2,
         "2. 完成图谱抽取质量抽检、检索对比实验、决策树消融实验与性能测试，提交完整毕业设计论文1份（正文不少于1.2万字，文字复制比符合学校规定）。",
     )
 
-    # 四、毕业设计进度计划（与开题报告表2完全一致）
+    # 四、毕业设计进度计划（与指导教师下达的任务书一致；开题报告表4起讫日期相同）
     schedule = [
-        ("开题报告", "2026/11/16---2026/11/29", "查阅文献，明确研究方案，完成开题报告。"),
-        ("需求分析与存储设计", "2026/11/30---2026/12/13", "完成需求分析、数据清洗，设计图谱本体、Neo4j图模式与Qdrant集合。"),
-        ("系统总体结构设计", "2026/12/14---2026/12/27", "划分系统功能模块，设计大模型接入与无网规则决策树生成机制。"),
-        ("核心模块设计与实验一", "2026/12/28---2027/01/10", "实现统一检索与决策树生成模块，完成图谱抽取质量评估实验。"),
-        ("系统实现与论文初稿", "2027/01/11---2027/02/28", "完成系统全部前后端功能及检索、消融、性能实验，撰写论文初稿。"),
-        ("系统联调与外文翻译", "2027/03/01---2027/03/14", "完成系统功能联调测试，完成外文专业文献翻译。"),
-        ("完善系统与修改论文", "2027/03/15---2027/03/28", "根据指导教师意见完善系统细节，修改打磨毕业论文。"),
-        ("论文定稿与查重检测", "2027/03/29---2027/04/11", "核对图表与参考文献格式，完成论文定稿与文字复制比检测。"),
-        ("整理材料与准备答辩", "2027/04/12---2027/04/25", "整理归档毕业设计过程材料，制作答辩PPT并准备演示与答辩。"),
+        ("开题报告", "2026/11/16---2026/11/29", "查阅相关资料，完成开题报告。"),
+        ("系统数据库设计", "2026/11/30---2026/12/13", "根据需求分析，设计并实现数据库表、视图、存储过程。"),
+        ("系统总体结构设计", "2026/12/14---2026/12/27", "根据需求分析，分析建立系统总体结构，建立功能模块。"),
+        ("系统模块详细设计", "2026/12/28---2027/01/10", "分别实现各个功能模块代码。"),
+        ("实现系统功能、撰写毕业论文", "2027/01/11---2027/02/28", "实现系统功能，撰写毕业设计论文初稿。"),
+        ("系统调试、外文资料翻译", "2027/03/01---2027/03/14", "调试系统各模块，基本完成系统功能，完成外文翻译。"),
+        ("完善系统、修改毕业论文", "2027/03/15---2027/03/28", "继续完善系统，修改毕业设计论文。"),
+        ("完成论文", "2027/03/29---2027/04/11", "完成毕业设计论文。"),
+        ("整理材料、准备答辩", "2027/04/12---2027/04/25", "制作答辩PPT，打印毕业设计材料，准备答辩。"),
     ]
     for idx, (stage_name, date_str, note_str) in enumerate(schedule, start=5):
         row = t0.rows[idx]
@@ -325,19 +368,16 @@ def build_task_book():
         bk.set_spacing(p, first_indent=False, line=1.2, align=WD_ALIGN_PARAGRAPH.LEFT)
         bk.set_run_font(p.add_run(note_str), size=10.5)
 
-    # 五、主要参考资料
+    # 五、主要参考资料（与指导教师下达的任务书一致，共 5 篇）
     c14 = t0.rows[14].cells[0]
     for p in list(c14.paragraphs[1:]):
         p._p.getparent().remove(p._p)
     refs = [
         "[1] 陶家琦, 李心雨, 郑湃, 等. 制造领域知识图谱的应用研究现状与前沿[J]. 计算机集成制造系统, 2022, 28(12): 3720-3736.",
         "[2] PAN S, LUO L, WANG Y, et al. Unifying large language models and knowledge graphs: a roadmap[J]. IEEE Transactions on Knowledge and Data Engineering, 2024, 36(7): 3580-3599.",
-        "[3] LEWIS P, PEREZ E, PIKTUS A, et al. Retrieval-augmented generation for knowledge-intensive NLP tasks[C]//Advances in Neural Information Processing Systems 33. 2020: 9459-9474.",
-        "[4] 刘晶, 唐震, 王晓茜, 等. 基于元学习的设备故障知识图谱构建及推理方法[J]. 计算机集成制造系统, 2023, 29(11): 3600-3613.",
-        "[5] CHEN J, XIAO S, ZHANG P, et al. M3-Embedding: multi-linguality, multi-functionality, multi-granularity text embeddings through self-knowledge distillation[C]//Findings of ACL 2024. 2024: 2318-2335.",
-        "[6] BAHR L, WEHNER C, WEWERKA J, et al. Knowledge graph enhanced retrieval-augmented generation for failure mode and effects analysis[J]. Journal of Industrial Information Integration, 2025, 45: 100807.",
-        "[7] 程玉杰, 胡峥, 高永梅, 等. 知识图谱与大模型融合驱动的航空电子装备故障诊断[J]. 航空学报, 2026, 47(19): 233284.",
-        "[8] 刘雪颖, 云静, 李博, 等. 基于大型语言模型的检索增强生成综述[J]. 计算机工程与应用, 2025, 61(13): 1-25.",
+        "[3] 刘晶, 唐震, 王晓茜, 等. 基于元学习的设备故障知识图谱构建及推理方法[J]. 计算机集成制造系统, 2023, 29(11): 3600-3613.",
+        "[4] CHEN J, XIAO S, ZHANG P, et al. M3-Embedding: multi-linguality, multi-functionality, multi-granularity text embeddings through self-knowledge distillation[C]//Findings of ACL 2024. 2024: 2318-2335.",
+        "[5] 刘雪颖, 云静, 李博, 等. 基于大型语言模型的检索增强生成综述[J]. 计算机工程与应用, 2025, 61(13): 1-25.",
     ]
     for ref in refs:
         p = c14.add_paragraph()

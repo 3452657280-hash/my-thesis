@@ -10,6 +10,7 @@ r"""把 论文/*.md 填进学校毕业论文模板（_build/template_shuxie.docx
   1.35 倍行距、首行缩进 2 字符；表名在表上、图名在图下，五号宋体加粗居中；公式居中、编号右对齐。
 - 公式：LaTeX → MathML（latex2mathml，装在 _build/_pylib）→ OMML（Office 自带 MML2OMML.XSL），Word 中可编辑。
 - 正文里的【…】是待补内容，黄色高亮，便于定稿前逐个处理。
+- 致谢正文在 论文/10_致谢.md（由作者本人改写定稿），排在参考文献之后、附录之前。
 """
 import copy
 import re
@@ -51,14 +52,15 @@ MML2OMML = next(
 
 TITLE = "基于知识图谱增强大模型的产线故障诊断系统设计与实现"
 TITLE_COVER_LINES = ("基于知识图谱增强大模型的产线", "故障诊断系统设计与实现")
-TITLE_EN = "Design and Implementation of a Production Line Fault Diagnosis System Based on Knowledge Graph Enhanced Large Language Model"
+TITLE_EN = "Design and Implementation of a Production Line Fault Diagnosis System Based on a Knowledge-Graph-Enhanced Large Language Model"
 YEARS = "（2023—2027年）"
 # 封面各行的带下划线字段，按出现顺序填写；None 表示保留模板原样（空白）
 COVER = {
+    0: ["公开"],                   # 密级（学校规定分公开、保密、机密、绝密；企业已同意论文使用真实设备编号与区域名）
     15: ["信息学科部", "计算机系"],
     16: ["软件工程", "软件工程234班"],
     17: ["王禹博", "7023123210"],
-    18: ["邓伦丹", ""],            # 职称暂不填写：保留等宽空白下划线，不印“【职称】”占位符
+    18: ["邓伦丹", "副教授"],      # 职称依据指导教师下达的任务书
 }
 CHAPTERS = ["01_第1章_绪论.md", "02_第2章_相关技术.md", "03_第3章_需求分析.md", "04_第4章_总体设计.md",
             "05_第5章_关键技术与实现.md", "06_第6章_测试与实验.md", "07_第7章_总结与展望.md"]
@@ -98,6 +100,25 @@ def add_inline(p, text, size=BODY_PT, bold=False, cite_superscript=True):
 
 
 bk.add_inline = add_inline  # 让 build_kaiti 里的表格单元格、正文都走这一版
+
+# 个别表格手工指定列宽（cm，按表头整行匹配）：自动分摊会把表6-6 的表头挤成“根因命/中”“[95%CI/]”这类单字折行。
+# 合计按版心宽度等比例校正；表头改动后此处匹配不上，会自动退回自动列宽。
+TABLE_COL_WIDTHS = {
+    ("组别", "根因命中 [95%CI]", "措施命中 [95%CI]", "无依据词", "大模型生成", "平均分支", "平均耗时"):
+        [2.60, 2.44, 2.44, 2.04, 2.41, 1.30, 1.43],
+}
+_auto_column_widths = bk.column_widths
+
+
+def column_widths(header, rows):
+    fixed = TABLE_COL_WIDTHS.get(tuple(header))
+    if fixed is None:
+        return _auto_column_widths(header, rows)
+    scale = bk.TEXT_WIDTH_CM / sum(fixed)
+    return [w * scale for w in fixed]
+
+
+bk.column_widths = column_widths  # build_kaiti 的 md_table 运行时按模块全局名查找，替换后生效
 
 
 # ---------------------------------------------------------------- 公式
@@ -168,6 +189,18 @@ class Writer(bk.Writer):
         add_inline(p, text)
         return p
 
+    def md_table(self, header, rows):
+        t = super().md_table(header, rows)
+        if len(rows) > 6:
+            # 允许跨页的长表（build_kaiti 只让表头与第 1 行数据同页）：表头至少带 3 行数据留在前一页、
+            # 续表至少 2 行，避免“表名 + 表头 + 1 行”落在页底，或续表只剩 1 行；只作用于论文，不影响开题报告
+            n = len(t.rows)
+            for ri in (0, 1, 2, n - 2):
+                for cell in t.rows[ri].cells:
+                    for p in cell.paragraphs:
+                        p.paragraph_format.keep_with_next = True
+        return t
+
     def code(self, line):
         p = self.paragraph()
         set_spacing(p, first_indent=False, line=1.0)
@@ -237,9 +270,9 @@ def render(w, lines, base_dir=PAPER):
         elif line.startswith("!["):
             m = re.match(r'!\[(.*?)\]\((\S+?)(?:\s+"w=([\d.]+)")?\)', line)  # "w=10.5"：指定图宽（cm）
             w.figure(base_dir / m.group(2), width_cm=float(m.group(3)) if m.group(3) else None)
-            if m.group(1):  # 子图小标题（a）…：五号不加粗；最后一张子图与其后的总图名同页
+            if m.group(1):  # 子图小标题（a）…：五号不加粗；同一图的各子图连同总图名排在同一页
                 nxt = next((ln.strip() for ln in lines[i + 1:] if ln.strip()), "")
-                w.sub_caption(m.group(1), keep_with_next=bool(re.match(r"^图\d+-\d+\s", nxt)))
+                w.sub_caption(m.group(1), keep_with_next=bool(re.match(r"^(?:图\d+-\d+\s|!\[[(（])", nxt)))
         elif re.match(r"^图\d+-\d+\s", line):
             w.caption(line, before_table=False)
         elif re.match(r"^表\d+-\d+\s", line):
@@ -288,7 +321,31 @@ def underline_groups(par):
     return groups
 
 
+# pPr 中按 schema 排在 autoSpaceDE/autoSpaceDN 之后的子元素：新元素要插在它们前面，否则 Word 会忽略（参见 set_outline）
+_PPR_AFTER_AUTOSPACE = tuple(qn(t) for t in (
+    "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing",
+    "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment",
+    "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange"))
+
+
+def no_autospace(p_el):
+    """关闭中文与数字/西文间的自动间距（同 build_translation.py），否则“软件工程234班”一行下划线偏长约半个字。"""
+    ppr = p_el.get_or_add_pPr()
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        for old in ppr.findall(qn(tag)):
+            ppr.remove(old)
+    after = next((c for c in ppr if c.tag in _PPR_AFTER_AUTOSPACE), None)
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), "0")
+        if after is not None:
+            after.addprevious(el)
+        else:
+            ppr.append(el)
+
+
 def fill_group(group, value):
+    no_autospace(group[0]._element.getparent())
     width = sum(display_width(r.text) for r in group)
     pad = max(2, width - display_width(value))
     left = pad // 2
@@ -352,28 +409,29 @@ def fill_abstract_page(doc, paras, md_lines):
     set_run_font(kw.add_run("关键词："), bold=True)
     set_run_font(kw.add_run(zh_kw))
 
-    # 英文 Abstract：新题目占 3 行，去掉上方多余空行并微调间距，使英文摘要与关键词完整收在单页内
+    # 英文 Abstract：新题目占 3 行，去掉上方多余空行并微调题目与空行间距，使英文摘要与关键词完整收在单页内；
+    # 正文与关键词按规范保持 1.35 倍行距（篇幅靠精简摘要控制，不压行距）
     remove_par(paras[50])
     set_par_text(paras[51], TITLE_EN, size=16, bold=True)
     paras[51].paragraph_format.line_spacing = 1.15
     remove_par(paras[52])
     paras[53].paragraph_format.line_spacing_rule = bk.WD_LINE_SPACING.EXACTLY
     paras[53].paragraph_format.line_spacing = Pt(6)
-    body_par(paras[55], en_body[0], line=1.20)
+    body_par(paras[55], en_body[0], line=1.35)
     anchor = paras[55]
     for t in en_body[1:]:
         new = copy.deepcopy(paras[55]._p)
         anchor._p.addnext(new)
         from docx.text.paragraph import Paragraph
         anchor = Paragraph(new, paras[55]._parent)
-        body_par(anchor, t, line=1.20)
+        body_par(anchor, t, line=1.35)
     remove_par(paras[56])
     paras[57].paragraph_format.line_spacing_rule = bk.WD_LINE_SPACING.EXACTLY
     paras[57].paragraph_format.line_spacing = Pt(6)
     kw = paras[58]
     for r in list(kw.runs):
         r._element.getparent().remove(r._element)
-    set_spacing(kw, first_indent=False, line=1.20)
+    set_spacing(kw, first_indent=False, line=1.35)
     set_run_font(kw.add_run("Keywords: "), bold=True)
     set_run_font(kw.add_run(en_kw))
     set_outline(paras[45], 0)  # 摘要、Abstract 进目录
@@ -406,6 +464,66 @@ def toc_field(par):
     fc = OxmlElement("w:fldChar")
     fc.set(qn("w:fldCharType"), "end")
     run(fc)
+
+
+def fix_page_number_footers(doc):
+    """模板把页码 PAGE 域放在页脚的“根据文字调整形状大小”文本框里：Word 按模板缓存的一位数排版，
+    正文第 10 页起两位数页码只显示首位（10 显示成 1）。改成页脚段落里直接放居中的 PAGE 域，小五号。"""
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    fixed = 0
+    for rel in doc.part.rels.values():
+        if rel.reltype != RT.FOOTER:
+            continue
+        ftr = rel.target_part.element
+        if not any("PAGE" in (t.text or "") for t in ftr.iter(qn("w:instrText"))):
+            continue
+        for child in list(ftr):
+            ftr.remove(child)
+        p = OxmlElement("w:p")
+        ppr = OxmlElement("w:pPr")
+        style = OxmlElement("w:pStyle")
+        style.set(qn("w:val"), "a9")  # 模板的“页脚”样式
+        ppr.append(style)
+        jc = OxmlElement("w:jc")
+        jc.set(qn("w:val"), "center")
+        ppr.append(jc)
+        p.append(ppr)
+
+        def run(child=None, text=None):
+            r = OxmlElement("w:r")
+            rpr = OxmlElement("w:rPr")
+            fonts = OxmlElement("w:rFonts")
+            for attr, font in (("w:ascii", "Times New Roman"), ("w:hAnsi", "Times New Roman"), ("w:eastAsia", "宋体")):
+                fonts.set(qn(attr), font)
+            rpr.append(fonts)
+            for tag in ("w:sz", "w:szCs"):
+                sz = OxmlElement(tag)
+                sz.set(qn("w:val"), "18")  # 小五 9 磅
+                rpr.append(sz)
+            r.append(rpr)
+            if child is not None:
+                r.append(child)
+            if text is not None:
+                t = OxmlElement("w:t")
+                t.text = text
+                r.append(t)
+            p.append(r)
+
+        for kind in ("begin", None, "separate", "result", "end"):
+            if kind is None:
+                it = OxmlElement("w:instrText")
+                it.set(qn("xml:space"), "preserve")
+                it.text = " PAGE "
+                run(it)
+            elif kind == "result":
+                run(text="1")
+            else:
+                fc = OxmlElement("w:fldChar")
+                fc.set(qn("w:fldCharType"), kind)
+                run(fc)
+        ftr.append(p)
+        fixed += 1
+    print("page-number footers rebuilt:", fixed)
 
 
 def main():
@@ -444,6 +562,9 @@ def main():
     # 1b) 原创性申明 + 学位论文版权使用授权书：去掉多余空段落，使“导师签名/日期”收在同一页内不溢出
     remove_par(paras[21])
     remove_par(paras[29])
+
+    # 1c) 页码改为页脚段落里的 PAGE 域（模板文本框会截断两位数页码）
+    fix_page_number_footers(doc)
 
     # 2) 删除模板批注文本框
     for r in body.xpath(".//w:r[.//w:txbxContent][not(ancestor::w:txbxContent)]"):
@@ -492,9 +613,9 @@ def main():
     for r in p.runs:
         r.font.bold = True
     render(w, [ln for ln in ref_lines if not ln.startswith("# ")])
-    # 致谢
+    # 致谢：正文取自 论文/10_致谢.md（作者本人撰写；文件中的“# 致谢”标题行不重复渲染）
     w.heading("致谢", 1, page_break=True)
-    w.body("【待写：致谢（另起一页，小四宋体，1.35倍行距，首行缩进两字符）】")
+    render(w, [ln for ln in read_md("10_致谢.md") if not ln.startswith("# ")])
     # 附录
     render(w, read_md("09_附录.md"))
 
